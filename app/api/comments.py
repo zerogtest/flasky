@@ -28,13 +28,13 @@ def get_comments():
 
 @api.route('/comments/<int:id>')
 def get_comment(id):
-    comment = Comment.query.get_or_404(id)
+    comment = db.get_or_404(Comment, id)
     return jsonify(comment.to_json())
 
 
 @api.route('/posts/<int:id>/comments/')
 def get_post_comments(id):
-    post = Post.query.get_or_404(id)
+    post = db.get_or_404(Post, id)
     page = request.args.get('page', 1, type=int)
     pagination = post.comments.order_by(Comment.timestamp.asc()).paginate(
         page=page, per_page=current_app.config['FLASKY_COMMENTS_PER_PAGE'],
@@ -57,11 +57,12 @@ def get_post_comments(id):
 @api.route('/posts/<int:id>/comments/', methods=['POST'])
 @permission_required(Permission.COMMENT)
 def new_post_comment(id):
-    post = Post.query.get_or_404(id)
+    post = db.get_or_404(Post, id)
     comment = Comment.from_json(request.json)
     comment.author = g.current_user
     comment.post = post
     db.session.add(comment)
     db.session.commit()
     return jsonify(comment.to_json()), 201, \
-        {'Location': url_for('api.get_comment', id=comment.id)}
+        {'Location': url_for('api.get_comment', id=comment.id,
+                             _external=True)}

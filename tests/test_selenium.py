@@ -3,8 +3,10 @@ import threading
 import time
 import unittest
 from selenium import webdriver
+from selenium.webdriver.common.by import By
+from werkzeug.serving import make_server
 from app import create_app, db, fake
-from app.models import Role, User, Post
+from app.models import Role, User
 
 
 class SeleniumTestCase(unittest.TestCase):
@@ -14,9 +16,9 @@ class SeleniumTestCase(unittest.TestCase):
     def setUpClass(cls):
         # start Chrome
         options = webdriver.ChromeOptions()
-        options.add_argument('headless')
+        options.add_argument('--headless')
         try:
-            cls.client = webdriver.Chrome(chrome_options=options)
+            cls.client = webdriver.Chrome(options=options)
         except:
             pass
 
@@ -47,8 +49,9 @@ class SeleniumTestCase(unittest.TestCase):
             db.session.commit()
 
             # start the Flask server in a thread
-            cls.server_thread = threading.Thread(target=cls.app.run,
-                                                 kwargs={'debug': False})
+            cls.server = make_server('localhost', 5000, cls.app)
+            cls.server_thread = threading.Thread(
+                target=cls.server.serve_forever)
             cls.server_thread.start()
 
             # give the server a second to ensure it is up
@@ -58,7 +61,7 @@ class SeleniumTestCase(unittest.TestCase):
     def tearDownClass(cls):
         if cls.client:
             # stop the flask server and the browser
-            cls.client.get('http://localhost:5000/shutdown')
+            cls.server.shutdown()
             cls.client.quit()
             cls.server_thread.join()
 
@@ -79,20 +82,20 @@ class SeleniumTestCase(unittest.TestCase):
     def test_admin_home_page(self):
         # navigate to home page
         self.client.get('http://localhost:5000/')
-        self.assertTrue(re.search('Hello,\s+Stranger!',
+        self.assertTrue(re.search(r'Hello,\s+Stranger!',
                                   self.client.page_source))
 
         # navigate to login page
-        self.client.find_element_by_link_text('Log In').click()
+        self.client.find_element(By.LINK_TEXT, 'Log In').click()
         self.assertIn('<h1>Login</h1>', self.client.page_source)
 
         # login
-        self.client.find_element_by_name('email').\
+        self.client.find_element(By.NAME, 'email').\
             send_keys('john@example.com')
-        self.client.find_element_by_name('password').send_keys('cat')
-        self.client.find_element_by_name('submit').click()
-        self.assertTrue(re.search('Hello,\s+john!', self.client.page_source))
+        self.client.find_element(By.NAME, 'password').send_keys('cat')
+        self.client.find_element(By.NAME, 'submit').click()
+        self.assertTrue(re.search(r'Hello,\s+john!', self.client.page_source))
 
         # navigate to the user's profile page
-        self.client.find_element_by_link_text('Profile').click()
+        self.client.find_element(By.LINK_TEXT, 'Profile').click()
         self.assertIn('<h1>john</h1>', self.client.page_source)
