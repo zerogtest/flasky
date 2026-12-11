@@ -1,7 +1,7 @@
 from flask import render_template, redirect, url_for, abort, flash, request,\
     current_app, make_response
 from flask_login import login_required, current_user
-from flask_sqlalchemy import get_debug_queries
+from flask_sqlalchemy.record_queries import get_recorded_queries
 from . import main
 from .forms import EditProfileForm, EditProfileAdminForm, PostForm,\
     CommentForm
@@ -12,12 +12,12 @@ from ..decorators import admin_required, permission_required
 
 @main.after_app_request
 def after_request(response):
-    for query in get_debug_queries():
+    for query in get_recorded_queries():
         if query.duration >= current_app.config['FLASKY_SLOW_DB_QUERY_TIME']:
             current_app.logger.warning(
                 'Slow query: %s\nParameters: %s\nDuration: %fs\nContext: %s\n'
                 % (query.statement, query.parameters, query.duration,
-                   query.context))
+                   query.location))
     return response
 
 
@@ -91,13 +91,13 @@ def edit_profile():
 @login_required
 @admin_required
 def edit_profile_admin(id):
-    user = User.query.get_or_404(id)
+    user = db.get_or_404(User, id)
     form = EditProfileAdminForm(user=user)
     if form.validate_on_submit():
         user.email = form.email.data
         user.username = form.username.data
         user.confirmed = form.confirmed.data
-        user.role = Role.query.get(form.role.data)
+        user.role = db.session.get(Role, form.role.data)
         user.name = form.name.data
         user.location = form.location.data
         user.about_me = form.about_me.data
@@ -117,7 +117,7 @@ def edit_profile_admin(id):
 
 @main.route('/post/<int:id>', methods=['GET', 'POST'])
 def post(id):
-    post = Post.query.get_or_404(id)
+    post = db.get_or_404(Post, id)
     form = CommentForm()
     if form.validate_on_submit():
         comment = Comment(body=form.body.data,
@@ -142,7 +142,7 @@ def post(id):
 @main.route('/edit/<int:id>', methods=['GET', 'POST'])
 @login_required
 def edit(id):
-    post = Post.query.get_or_404(id)
+    post = db.get_or_404(Post, id)
     if current_user != post.author and \
             not current_user.can(Permission.ADMIN):
         abort(403)
@@ -258,7 +258,7 @@ def moderate():
 @login_required
 @permission_required(Permission.MODERATE)
 def moderate_enable(id):
-    comment = Comment.query.get_or_404(id)
+    comment = db.get_or_404(Comment, id)
     comment.disabled = False
     db.session.add(comment)
     db.session.commit()
@@ -270,7 +270,7 @@ def moderate_enable(id):
 @login_required
 @permission_required(Permission.MODERATE)
 def moderate_disable(id):
-    comment = Comment.query.get_or_404(id)
+    comment = db.get_or_404(Comment, id)
     comment.disabled = True
     db.session.add(comment)
     db.session.commit()

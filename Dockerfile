@@ -1,7 +1,7 @@
-FROM python:3.6-alpine
+FROM python:3.14-alpine
 
-ENV FLASK_APP flasky.py
-ENV FLASK_CONFIG production
+ENV FLASK_APP=flasky.py
+ENV FLASK_CONFIG=production
 
 RUN adduser -D flasky
 USER flasky

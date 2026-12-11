@@ -1,1 +1,3 @@
 -r common.txt
+gunicorn==27.0.1
+pymysql==1.2.4
